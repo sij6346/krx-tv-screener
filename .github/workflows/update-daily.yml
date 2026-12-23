@@ -1,0 +1,40 @@
+name: Daily KRX MA Alignment Update (After Market Close)
+
+on:
+  schedule:
+    # 평일(월~금) 오후 4시 10분 KST (UTC 07:10) 자동 실행 — 한국 장 마감(15:30) 후 시세 반영
+    - cron: "10 7 * * 1-5"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  update-dashboard:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Collect KRX MA50/150/200 data & rebuild dashboard
+        run: python3 collect_krx_tv.py --basis close --with-consensus --build-html --out-dir data
+
+      - name: Commit and push updated data & dashboard
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add data/krx_ma_aligned.csv data/krx_ma_aligned.json index.html dashboard.html
+          if git diff --staged --quiet; then
+            echo "변경 사항 없음"
+          else
+            git commit -m "chore: update KRX MA50/150/200 dashboard ($(TZ=Asia/Seoul date +'%Y-%m-%d %H:%M KST'))"
+            git push
+          fi
