@@ -1,0 +1,1289 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>KRX 정배열 · 50→150 돌파임박 · RS 스크리너</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+KR:wght@400;500;600;700&display=swap');
+    body {
+      font-family: 'Inter', 'Noto Sans KR', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: #f4f6fa;
+      color: #0f172a;
+    }
+    .tabular-nums { font-variant-numeric: tabular-nums; }
+    .custom-scroll::-webkit-scrollbar { height: 7px; width: 7px; }
+    .custom-scroll::-webkit-scrollbar-track { background: #f1f5f9; border-radius: 999px; }
+    .custom-scroll::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 999px; }
+    .custom-scroll::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+    .modal-backdrop {
+      background: rgba(15, 23, 42, 0.45);
+      backdrop-filter: blur(2px);
+    }
+    th.sortable { cursor: pointer; user-select: none; white-space: nowrap; }
+    th.sortable:hover { background-color: #eef2f7; }
+    .pill-active {
+      background-color: #0f172a;
+      color: #ffffff;
+      border-color: #0f172a;
+    }
+    .main-tab-active {
+      background-color: #0f172a;
+      color: #ffffff;
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.18);
+    }
+  </style>
+</head>
+<body class="min-h-screen antialiased">
+
+  <!-- Top Navigation Header -->
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-3 min-w-0">
+        <div class="w-9 h-9 rounded-xl bg-slate-900 text-white flex items-center justify-center shrink-0">
+          <i data-lucide="trending-up" class="w-5 h-5"></i>
+        </div>
+        <div class="min-w-0">
+          <h1 class="text-base sm:text-lg font-bold tracking-tight text-slate-900 truncate">
+            KRX 50·150·200 정배열 &amp; RS 스크리너
+          </h1>
+          <p class="text-[11px] sm:text-xs text-slate-500 truncate">
+            정배열 · 50→150 돌파임박(≤10%) · 주가 상대강도 RS(1~99) · 시총 · 수익률 · 영업이익률
+          </p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2 shrink-0">
+        <span id="dataSourceBadge" class="hidden md:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-emerald-50 text-emerald-800 border border-emerald-200">
+          <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+          실수집 · __COLLECTED_AT__
+        </span>
+        <button id="openScriptBtn" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 transition">
+          <i data-lucide="code-2" class="w-3.5 h-3.5"></i>
+          <span class="hidden sm:inline">수집 스크립트</span>
+        </button>
+        <button id="openImportBtn" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-900 hover:bg-slate-800 text-white transition">
+          <i data-lucide="upload" class="w-3.5 h-3.5"></i>
+          <span>CSV/JSON 업로드</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-5 space-y-4">
+
+    <!-- Primary View Tabs -->
+    <section class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div class="inline-flex p-1 bg-white border border-slate-200 rounded-xl shadow-sm" role="tablist">
+        <button id="tabAlignedBtn" type="button" data-view="aligned" class="main-tab-btn main-tab-active px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold transition flex items-center gap-2">
+          <span>정배열 (50&gt;150&gt;200)</span>
+          <span id="tabAlignedCount" class="text-[11px] px-1.5 py-0.5 rounded-md bg-white/20 tabular-nums">0</span>
+        </button>
+        <button id="tabBreakoutBtn" type="button" data-view="breakout" class="main-tab-btn px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold text-slate-600 hover:text-slate-900 transition flex items-center gap-2">
+          <span>50→150 돌파 임박 (≤10%)</span>
+          <span id="tabBreakoutCount" class="text-[11px] px-1.5 py-0.5 rounded-md bg-slate-100 text-slate-700 tabular-nums">0</span>
+        </button>
+      </div>
+
+      <div id="viewDescPill" class="text-xs text-slate-600 bg-white border border-slate-200 rounded-xl px-3.5 py-2 shadow-sm">
+        <span id="viewDescText">정배열 종목 중 종가 ≥ MA50 필터 · 50일선 이격 내림차순</span>
+      </div>
+    </section>
+
+    <!-- Filter Controls Panel -->
+    <section class="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm space-y-3">
+      <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+        <!-- Market Tabs + Search + Dropdowns -->
+        <div class="flex flex-wrap items-center gap-2">
+          <div class="inline-flex rounded-lg border border-slate-200 bg-slate-50 p-0.5" role="group" aria-label="시장 필터">
+            <button type="button" data-market="ALL" class="market-btn pill-active px-3 py-1.5 rounded-md text-xs font-semibold transition">전체</button>
+            <button type="button" data-market="KOSPI" class="market-btn px-3 py-1.5 rounded-md text-xs font-semibold text-slate-600 hover:text-slate-900 transition">KOSPI</button>
+            <button type="button" data-market="KOSDAQ" class="market-btn px-3 py-1.5 rounded-md text-xs font-semibold text-slate-600 hover:text-slate-900 transition">KOSDAQ</button>
+            <button type="button" data-market="FAV" class="market-btn px-3 py-1.5 rounded-md text-xs font-semibold text-slate-600 hover:text-slate-900 transition inline-flex items-center gap-1">
+              <span>관심</span>
+              <span id="favCountBadge" class="text-[10px] px-1.5 py-0.2 bg-slate-200 text-slate-700 rounded-full">0</span>
+            </button>
+          </div>
+
+          <div class="relative flex-1 min-w-[160px] sm:w-48">
+            <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
+            <input id="searchInput" type="text" placeholder="종목명, 코드, 섹터" class="w-full pl-9 pr-3 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-slate-900/15 focus:border-slate-400" />
+          </div>
+
+          <select id="rsFilter" class="px-2.5 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-lg text-slate-700 focus:outline-none">
+            <option value="0">RS 전체</option>
+            <option value="70">RS 70 이상</option>
+            <option value="80">RS 80 이상</option>
+            <option value="90">RS 90 이상</option>
+          </select>
+
+          <select id="sectorFilter" class="px-2.5 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-lg text-slate-700 focus:outline-none">
+            <option value="ALL">전체 섹터</option>
+          </select>
+
+          <select id="nearMa50Filter" class="px-2.5 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-lg text-slate-700 focus:outline-none">
+            <option value="0">이격 범위 전체</option>
+            <option value="10">10% 이내</option>
+            <option value="5">5% 이내</option>
+            <option value="3">3% 이내</option>
+            <option value="1">1% 이내</option>
+          </select>
+
+          <select id="capFilter" class="px-2.5 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-lg text-slate-700 focus:outline-none">
+            <option value="0">시총 전체</option>
+            <option value="1000">1,000억 이상</option>
+            <option value="5000">5,000억 이상</option>
+            <option value="10000">1조 이상</option>
+            <option value="50000">5조 이상</option>
+          </select>
+        </div>
+
+        <!-- Export & Reset -->
+        <div class="flex items-center gap-2 shrink-0">
+          <button id="exportCsvBtn" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 transition">
+            <i data-lucide="download" class="w-3.5 h-3.5"></i>
+            결과 CSV 저장
+          </button>
+          <button id="resetFiltersBtn" type="button" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium text-slate-500 hover:text-slate-800 hover:bg-slate-100 transition">
+            <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
+            초기화
+          </button>
+        </div>
+      </div>
+
+      <!-- Condition Toggles -->
+      <div class="flex flex-wrap items-center gap-x-5 gap-y-2 pt-2 border-t border-slate-100 text-xs">
+        <label class="inline-flex items-center gap-2 cursor-pointer select-none">
+          <input id="aboveMa50Toggle" type="checkbox" checked class="w-4 h-4 rounded accent-slate-900" />
+          <span class="font-medium text-slate-800">종가 ≥ MA50 <span class="text-slate-400 font-normal">(50일선 위 · 돌파 모멘텀)</span></span>
+        </label>
+
+        <label class="inline-flex items-center gap-2 cursor-pointer select-none">
+          <input id="excludeSpacToggle" type="checkbox" checked class="w-4 h-4 rounded accent-slate-900" />
+          <span class="font-medium text-slate-700">스팩(SPAC) 제외</span>
+        </label>
+
+        <label class="inline-flex items-center gap-2 cursor-pointer select-none">
+          <input id="opmGrowthToggle" type="checkbox" class="w-4 h-4 rounded accent-slate-900" />
+          <span class="font-medium text-slate-700">영업이익률 개선 <span class="text-slate-400 font-normal">(컨센서스 상승 또는 TTM &gt; FY)</span></span>
+        </label>
+
+        <span class="ml-auto text-[11px] text-slate-400">
+          RS = KRX 전 종목(2,639개) 대비 3M·6M·1Y 가중 수익률 백분위(1~99)
+        </span>
+      </div>
+    </section>
+
+    <!-- KPI Summary Cards -->
+    <section class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+      <div class="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm">
+        <div class="flex items-center justify-between text-xs text-slate-500 mb-1.5">
+          <span>필터 통과 종목</span>
+          <i data-lucide="layers" class="w-4 h-4 text-slate-400"></i>
+        </div>
+        <div id="kpiCount" class="text-2xl font-bold text-slate-900 tabular-nums">0</div>
+        <div id="kpiMarketSplit" class="text-[11px] text-slate-500 mt-1 tabular-nums">KOSPI 0 · KOSDAQ 0</div>
+      </div>
+
+      <div class="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm">
+        <div class="flex items-center justify-between text-xs text-slate-500 mb-1.5">
+          <span>평균 상대강도 (RS)</span>
+          <i data-lucide="gauge" class="w-4 h-4 text-slate-400"></i>
+        </div>
+        <div id="kpiAvgRs" class="text-2xl font-bold text-slate-900 tabular-nums">-</div>
+        <div id="kpiRsHighCount" class="text-[11px] text-slate-500 mt-1 tabular-nums">RS 80 이상 -종목</div>
+      </div>
+
+      <div class="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm">
+        <div class="flex items-center justify-between text-xs text-slate-500 mb-1.5">
+          <span>평균 연초대비 수익률 (YTD)</span>
+          <i data-lucide="activity" class="w-4 h-4 text-slate-400"></i>
+        </div>
+        <div id="kpiAvgReturn" class="text-2xl font-bold tabular-nums">-</div>
+        <div id="kpiReturnRange" class="text-[11px] text-slate-500 mt-1 tabular-nums">최고 - · 최저 -</div>
+      </div>
+
+      <div class="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm">
+        <div class="flex items-center justify-between text-xs text-slate-500 mb-1.5">
+          <span id="kpiOpmLabel">합산 시총 / 중앙값 OPM</span>
+          <i data-lucide="bar-chart-3" class="w-4 h-4 text-slate-400"></i>
+        </div>
+        <div id="kpiTotalCap" class="text-2xl font-bold text-slate-900 tabular-nums">-</div>
+        <div id="kpiAvgOpm" class="text-[11px] mt-1 font-medium text-slate-600 tabular-nums">-</div>
+      </div>
+    </section>
+
+    <!-- Visual Charts Row -->
+    <section class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+      <div class="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm">
+        <div class="flex items-center justify-between gap-2 mb-3">
+          <div>
+            <h2 id="scatterTitle" class="text-sm font-bold text-slate-900">상대강도 RS vs 영업이익률 (TTM)</h2>
+            <p class="text-[11px] text-slate-500">버블 크기 = 시가총액 · 점 클릭 시 종목 상세 보기</p>
+          </div>
+          <div class="flex items-center gap-3 text-[11px] text-slate-600 shrink-0">
+            <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-blue-600"></span>KOSPI</span>
+            <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-emerald-600"></span>KOSDAQ</span>
+          </div>
+        </div>
+        <div class="relative h-72">
+          <canvas id="scatterChart"></canvas>
+        </div>
+      </div>
+
+      <div class="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm">
+        <div class="flex items-center justify-between gap-2 mb-3">
+          <div>
+            <h2 id="barTitle" class="text-sm font-bold text-slate-900">상위 종목 영업이익률 비교</h2>
+            <p id="barSubtitle" class="text-[11px] text-slate-500">직전연간(FY) · 최근12개월(TTM) 비교 (컨센서스 업로드 시 26~28E 표시)</p>
+          </div>
+          <select id="barMetricSelect" class="px-2.5 py-1 text-[11px] bg-slate-50 border border-slate-200 rounded-lg text-slate-700">
+            <option value="rsRating">RS 상위 8종목</option>
+            <option value="marketCap">시총 상위 8종목</option>
+            <option value="prevMa50Diff">50일선 이격 상위 8종목</option>
+            <option value="ytdReturn">수익률 상위 8종목</option>
+          </select>
+        </div>
+        <div class="relative h-72">
+          <canvas id="barChart"></canvas>
+        </div>
+      </div>
+    </section>
+
+    <!-- Main Stock Table -->
+    <section class="bg-white border border-slate-200 rounded-2xl shadow-sm overflow-hidden">
+      <div class="px-4 py-3 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-2">
+          <h2 id="tableHeading" class="text-sm font-bold text-slate-900">종목 스크리닝 목록</h2>
+          <span id="tableCountBadge" class="text-xs font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 tabular-nums">0건</span>
+        </div>
+        <p class="text-[11px] text-slate-500">컬럼 제목 클릭으로 정렬 · 행 클릭으로 이동평균선·RS·영업이익률 상세 확인</p>
+      </div>
+
+      <div class="overflow-x-auto custom-scroll">
+        <table class="w-full text-xs text-left border-collapse min-w-[1120px]">
+          <thead class="bg-slate-50 text-slate-600 font-semibold border-b border-slate-200">
+            <tr>
+              <th class="px-3 py-2.5 w-9 text-center">관심</th>
+              <th class="sortable px-3 py-2.5" data-sort="name">종목 / 시장 <span class="sort-ind"></span></th>
+              <th class="sortable px-3 py-2.5 text-center" data-sort="rsRating">RS <span class="sort-ind"></span></th>
+              <th class="sortable px-3 py-2.5" data-sort="sector">섹터 <span class="sort-ind"></span></th>
+              <th class="sortable px-3 py-2.5 text-right" data-sort="marketCap">시가총액 <span class="sort-ind"></span></th>
+              <th class="sortable px-3 py-2.5 text-right" data-sort="prevClose">종가(원) <span class="sort-ind"></span></th>
+              <th id="thPrimaryGap" class="sortable px-3 py-2.5 text-right" data-sort="prevMa50Diff">50일선 차이 <span class="sort-ind"></span></th>
+              <th id="thSecondaryGap" class="sortable px-3 py-2.5 text-right" data-sort="ma50To150Gap">50-150 차이 <span class="sort-ind"></span></th>
+              <th class="sortable px-3 py-2.5 text-right" data-sort="ytdReturn">YTD 수익률 <span class="sort-ind"></span></th>
+              <th class="sortable px-3 py-2.5 text-right" data-sort="opmFy">FY OPM <span class="sort-ind"></span></th>
+              <th class="sortable px-3 py-2.5 text-right" data-sort="opmTtm">TTM OPM <span class="sort-ind"></span></th>
+              <th class="sortable px-3 py-2.5 text-right" data-sort="opm2027">27E OPM <span class="sort-ind"></span></th>
+            </tr>
+          </thead>
+          <tbody id="stockTableBody" class="divide-y divide-slate-100"></tbody>
+        </table>
+      </div>
+
+      <div id="loadMoreWrap" class="hidden px-4 py-3 border-t border-slate-100 bg-slate-50/70 flex items-center justify-center gap-2">
+        <button id="loadMoreBtn" type="button" class="px-4 py-1.5 rounded-lg text-xs font-semibold bg-white border border-slate-200 hover:bg-slate-100 text-slate-700 transition">
+          더 보기 (+150건)
+        </button>
+        <button id="showAllRowsBtn" type="button" class="px-3 py-1.5 rounded-lg text-xs font-medium text-slate-500 hover:text-slate-800 transition">
+          전체 표시
+        </button>
+      </div>
+
+      <div id="emptyState" class="hidden py-14 px-4 text-center">
+        <div class="w-12 h-12 rounded-2xl bg-slate-100 text-slate-400 flex items-center justify-center mx-auto mb-3">
+          <i data-lucide="search-x" class="w-6 h-6"></i>
+        </div>
+        <p class="text-sm font-semibold text-slate-800">조건에 맞는 종목이 없습니다</p>
+        <p class="text-xs text-slate-500 mt-1">검색어, RS 필터 또는 이격 범위를 완화해 보세요.</p>
+      </div>
+    </section>
+
+    <footer class="text-center text-[11px] text-slate-400 py-3">
+      RS(상대강도): KRX 전 종목 대비 3개월(40%)·6개월(30%)·1년(30%) 가중 수익률 백분위(1~99) · 50-150 차이: (MA150 − MA50) / MA150 × 100
+    </footer>
+  </main>
+
+  <!-- Stock Detail Modal -->
+  <div id="detailModal" class="hidden fixed inset-0 z-50 modal-backdrop flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 max-w-2xl w-full max-h-[90vh] overflow-y-auto custom-scroll">
+      <div class="px-5 py-4 border-b border-slate-200 flex items-start justify-between gap-3 sticky top-0 bg-white z-10">
+        <div>
+          <div class="flex items-center gap-2">
+            <span id="detailMarketBadge" class="text-[11px] font-semibold px-2 py-0.5 rounded-md"></span>
+            <span id="detailRsBadge" class="text-[11px] font-bold px-2 py-0.5 rounded-md"></span>
+            <span id="detailSector" class="text-xs text-slate-500"></span>
+          </div>
+          <h3 id="detailTitle" class="text-lg font-bold text-slate-900 mt-1">-</h3>
+          <p id="detailSubtitle" class="text-xs text-slate-500 tabular-nums">-</p>
+        </div>
+        <button id="closeDetailBtn" type="button" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <div class="p-5 space-y-5">
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+          <div class="bg-slate-50 rounded-xl p-3 border border-slate-100">
+            <div class="text-[11px] text-slate-500">시가총액</div>
+            <div id="detailCap" class="text-sm font-bold text-slate-900 mt-0.5 tabular-nums">-</div>
+          </div>
+          <div class="bg-slate-50 rounded-xl p-3 border border-slate-100">
+            <div class="text-[11px] text-slate-500">YTD / 3M 수익률</div>
+            <div id="detailReturn" class="text-sm font-bold mt-0.5 tabular-nums">-</div>
+          </div>
+          <div class="bg-slate-50 rounded-xl p-3 border border-slate-100">
+            <div class="text-[11px] text-slate-500">종가 vs MA50</div>
+            <div id="detailSpread" class="text-sm font-bold text-slate-900 mt-0.5 tabular-nums">-</div>
+          </div>
+          <div class="bg-slate-50 rounded-xl p-3 border border-slate-100">
+            <div class="text-[11px] text-slate-500">50→150선 차이</div>
+            <div id="detailGap150" class="text-sm font-bold text-slate-900 mt-0.5 tabular-nums">-</div>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div class="border border-slate-200 rounded-xl p-3.5">
+            <h4 class="text-xs font-bold text-slate-800 mb-2">종가 vs 이동평균선 (원)</h4>
+            <div class="relative h-52">
+              <canvas id="detailMaChart"></canvas>
+            </div>
+          </div>
+          <div class="border border-slate-200 rounded-xl p-3.5">
+            <h4 class="text-xs font-bold text-slate-800 mb-2">영업이익률 추이 (%)</h4>
+            <div class="relative h-52">
+              <canvas id="detailOpmChart"></canvas>
+            </div>
+          </div>
+        </div>
+
+        <div class="flex items-center justify-between pt-2 border-t border-slate-100">
+          <button id="detailFavBtn" type="button" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold border border-slate-200 hover:bg-slate-50 transition">
+            <i data-lucide="star" class="w-4 h-4"></i>
+            <span id="detailFavLabel">관심 종목 추가</span>
+          </button>
+          <span class="text-[11px] text-slate-400">Esc 키 또는 바깥 영역 클릭으로 닫기</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- CSV / JSON Import Modal -->
+  <div id="importModal" class="hidden fixed inset-0 z-50 modal-backdrop flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 max-w-lg w-full overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
+        <div>
+          <h3 class="text-base font-bold text-slate-900">최신 수집 데이터 업로드 (CSV / JSON)</h3>
+          <p class="text-xs text-slate-500 mt-0.5"><code>krx_ma_aligned.json</code>을 올리면 정배열·돌파임박 두 탭이 모두 갱신됩니다.</p>
+        </div>
+        <button id="closeImportBtn" type="button" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <div class="p-5 space-y-4">
+        <label id="dropZone" class="block border-2 border-dashed border-slate-300 hover:border-slate-500 rounded-xl p-6 text-center cursor-pointer transition bg-slate-50">
+          <input id="fileInput" type="file" accept=".csv,.json" class="hidden" />
+          <i data-lucide="file-spreadsheet" class="w-8 h-8 text-slate-400 mx-auto mb-2"></i>
+          <p class="text-sm font-semibold text-slate-800">클릭하거나 CSV/JSON 파일을 끌어다 놓으세요</p>
+          <p class="text-[11px] text-slate-500 mt-1">UTF-8 인코딩 · <code>data/krx_ma_aligned.json</code> 또는 <code>.csv</code></p>
+        </label>
+
+        <div class="flex flex-wrap items-center justify-between gap-2 pt-2">
+          <button id="downloadTemplateBtn" type="button" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-medium bg-slate-100 hover:bg-slate-200 text-slate-700 transition">
+            <i data-lucide="download" class="w-3.5 h-3.5"></i>
+            현재 탭 CSV 받기
+          </button>
+          <button id="restoreSampleBtn" type="button" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-medium text-slate-600 hover:bg-slate-100 transition">
+            초기 수집 데이터로 복원
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Python Collector Script Modal -->
+  <div id="scriptModal" class="hidden fixed inset-0 z-50 modal-backdrop flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 max-w-2xl w-full max-h-[88vh] flex flex-col overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
+        <div>
+          <h3 class="text-base font-bold text-slate-900">TradingView 고속 수집 + RS 계산 실행 가이드</h3>
+          <p class="text-xs text-slate-500 mt-0.5"><code>krx-tv-screener.zip</code> 프로젝트에서 1초 만에 전체 데이터를 갱신합니다.</p>
+        </div>
+        <button id="closeScriptBtn" type="button" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <div class="p-5 overflow-y-auto custom-scroll space-y-3">
+        <div class="relative">
+          <button id="copyScriptBtn" type="button" class="absolute top-2.5 right-2.5 inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-medium bg-slate-700 hover:bg-slate-600 text-white transition">
+            <i data-lucide="copy" class="w-3 h-3"></i>
+            복사
+          </button>
+          <pre id="pythonScriptCode" class="bg-slate-900 text-slate-100 text-[11px] leading-relaxed p-4 rounded-xl overflow-x-auto custom-scroll"><code>pip install -r requirements.txt
+
+# 장 마감 후 당일 종가 기준: RS(1~99) + 정배열 + 50→150 돌파임박(≤10%) + 컨센서스 + HTML 자동 빌드
+python3 collect_krx_tv.py --basis close --with-consensus --build-html --out-dir data</code></pre>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div id="toast" class="hidden fixed bottom-5 right-5 z-50 bg-slate-900 text-white text-xs font-medium px-4 py-2.5 rounded-xl shadow-lg flex items-center gap-2">
+    <i data-lucide="check-circle-2" class="w-4 h-4 text-emerald-400"></i>
+    <span id="toastMsg"></span>
+  </div>
+
+  <script>
+    const INITIAL_ALIGNED = __INITIAL_ALIGNED_JSON__;
+    const INITIAL_BREAKOUT = __INITIAL_BREAKOUT_JSON__;
+
+    const state = {
+      view: "aligned", // "aligned" | "breakout"
+      alignedData: [],
+      breakoutData: [],
+      market: "ALL",
+      search: "",
+      minRs: 0,
+      sector: "ALL",
+      nearRange: 0,
+      minCap: 0,
+      aboveMa50: true,
+      excludeSpac: true,
+      opmGrowth: false,
+      sortKey: "prevMa50Diff",
+      sortDir: "desc",
+      barMetric: "rsRating",
+      visibleLimit: 150,
+      favorites: new Set(),
+      selectedCode: null
+    };
+
+    let scatterChart = null;
+    let barChart = null;
+    let detailMaChart = null;
+    let detailOpmChart = null;
+
+    function loadFavorites() {
+      try {
+        const saved = localStorage.getItem("krx_tv_rs_favs");
+        if (saved) {
+          const arr = JSON.parse(saved);
+          if (Array.isArray(arr)) state.favorites = new Set(arr);
+        }
+      } catch (e) {}
+    }
+
+    function saveFavorites() {
+      try {
+        localStorage.setItem("krx_tv_rs_favs", JSON.stringify([...state.favorites]));
+      } catch (e) {}
+    }
+
+    function toNullableNum(v) {
+      if (v === "" || v === null || v === undefined) return null;
+      const n = Number(v);
+      return Number.isFinite(n) ? n : null;
+    }
+
+    function enrichRow(r, fallbackGroup) {
+      const close = Number(r.close) || 0;
+      const prevClose = Number(r.prevClose ?? r.close) || 0;
+      const ma50 = Number(r.ma50) || 0;
+      const ma150 = Number(r.ma150) || 0;
+      const ma200 = Number(r.ma200) || 0;
+      const opmTtm = toNullableNum(r.opmTtm);
+      const opmFy = toNullableNum(r.opmFy);
+      const opm2026 = toNullableNum(r.opm2026);
+      const opm2027 = toNullableNum(r.opm2027);
+      const opm2028 = toNullableNum(r.opm2028);
+      const rsRating = toNullableNum(r.rsRating);
+      const perf3m = toNullableNum(r.perf3m);
+
+      const prevMa50Diff = r.prevMa50Diff !== undefined && r.prevMa50Diff !== ""
+        ? Number(r.prevMa50Diff)
+        : (ma50 > 0 ? ((prevClose - ma50) / ma50) * 100 : 0);
+
+      const ma50To150Gap = r.ma50To150Gap !== undefined && r.ma50To150Gap !== null && r.ma50To150Gap !== ""
+        ? Number(r.ma50To150Gap)
+        : (ma150 > 0 ? ((ma150 - ma50) / ma150) * 100 : null);
+
+      const name = String(r.name || "이름없음");
+      const isSpac = /스팩|기업인수목적/.test(name);
+      const hasConsensus = opm2026 !== null && opm2027 !== null && opm2028 !== null;
+      const isOpmGrowing = hasConsensus
+        ? (opm2026 < opm2027 && opm2027 < opm2028)
+        : (opmTtm !== null && opmFy !== null && opmTtm > opmFy);
+      const opmPrimary = opm2027 !== null ? opm2027 : (opmTtm !== null ? opmTtm : opmFy);
+
+      return {
+        group: r.group || fallbackGroup || "aligned",
+        market: String(r.market || "KRX").toUpperCase(),
+        code: String(r.code || "").padStart(6, "0"),
+        name,
+        sector: String(r.sector || "기타"),
+        close,
+        prevClose,
+        ma50,
+        ma150,
+        ma200,
+        prevMa50Diff,
+        ma50To150Gap,
+        marketCap: Number(r.marketCap) || 0,
+        ytdReturn: Number(r.ytdReturn) || 0,
+        perf3m,
+        rsRating,
+        opmTtm,
+        opmFy,
+        opm2026,
+        opm2027,
+        opm2028,
+        isSpac,
+        isOpmGrowing,
+        opmPrimary
+      };
+    }
+
+    function getActiveSourceData() {
+      return state.view === "aligned" ? state.alignedData : state.breakoutData;
+    }
+
+    function hasAnyConsensus(rows) {
+      return rows.some(r => r.opm2026 !== null || r.opm2027 !== null || r.opm2028 !== null);
+    }
+
+    function formatMarketCap(uk) {
+      if (!Number.isFinite(uk) || uk <= 0) return "-";
+      if (uk >= 10000) return (uk / 10000).toFixed(uk >= 100000 ? 1 : 2) + "조";
+      return Math.round(uk).toLocaleString("ko-KR") + "억";
+    }
+
+    function formatPct(val, withSign = true, digits = 1) {
+      if (val === null || val === undefined || !Number.isFinite(val)) return "-";
+      const sign = withSign && val > 0 ? "+" : "";
+      return sign + val.toFixed(digits) + "%";
+    }
+
+    function getChangeColor(val) {
+      if (val === null || val === undefined || !Number.isFinite(val) || val === 0) return "text-slate-600";
+      return val > 0 ? "text-rose-600" : "text-blue-600";
+    }
+
+    function getRsBadgeClass(rs) {
+      if (rs === null || !Number.isFinite(rs)) return "bg-slate-100 text-slate-400";
+      if (rs >= 90) return "bg-rose-600 text-white";
+      if (rs >= 80) return "bg-orange-500 text-white";
+      if (rs >= 70) return "bg-emerald-600 text-white";
+      return "bg-slate-100 text-slate-700";
+    }
+
+    function median(arr) {
+      const valid = arr.filter(v => v !== null && Number.isFinite(v)).sort((a, b) => a - b);
+      if (!valid.length) return null;
+      const mid = Math.floor(valid.length / 2);
+      return valid.length % 2 ? valid[mid] : (valid[mid - 1] + valid[mid]) / 2;
+    }
+
+    function escapeHtml(str) {
+      return String(str).replace(/[&<>"']/g, m => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+      }[m]));
+    }
+
+    function populateSectorFilter() {
+      const select = document.getElementById("sectorFilter");
+      const current = state.sector;
+      const sectors = [...new Set(getActiveSourceData().map(d => d.sector))].sort((a, b) => a.localeCompare(b, "ko"));
+      select.innerHTML = `<option value="ALL">전체 섹터</option>` +
+        sectors.map(s => `<option value="${escapeHtml(s)}">${escapeHtml(s)}</option>`).join("");
+      select.value = sectors.includes(current) ? current : "ALL";
+      state.sector = select.value;
+    }
+
+    function getFilteredData() {
+      const q = state.search.trim().toLowerCase();
+      return getActiveSourceData().filter(d => {
+        if (state.market === "FAV" && !state.favorites.has(d.code)) return false;
+        if ((state.market === "KOSPI" || state.market === "KOSDAQ") && d.market !== state.market) return false;
+        if (state.sector !== "ALL" && d.sector !== state.sector) return false;
+        if (state.minCap > 0 && d.marketCap < state.minCap) return false;
+        if (state.minRs > 0 && (d.rsRating === null || d.rsRating < state.minRs)) return false;
+        if (state.excludeSpac && d.isSpac) return false;
+        if (state.aboveMa50 && d.prevClose < d.ma50) return false;
+        if (state.opmGrowth && !d.isOpmGrowing) return false;
+        if (state.nearRange > 0) {
+          const metricVal = state.view === "aligned" ? Math.abs(d.prevMa50Diff) : (d.ma50To150Gap ?? 999);
+          if (metricVal > state.nearRange) return false;
+        }
+        if (q && !(d.name.toLowerCase().includes(q) || d.code.toLowerCase().includes(q) || d.sector.toLowerCase().includes(q))) {
+          return false;
+        }
+        return true;
+      }).sort((a, b) => {
+        const key = state.sortKey;
+        const dir = state.sortDir === "asc" ? 1 : -1;
+        const av = a[key];
+        const bv = b[key];
+        if (av === null && bv === null) return 0;
+        if (av === null) return 1;
+        if (bv === null) return -1;
+        if (typeof av === "string") return av.localeCompare(bv, "ko") * dir;
+        return (av - bv) * dir;
+      });
+    }
+
+    function updateTabUI() {
+      document.getElementById("tabAlignedCount").textContent = String(state.alignedData.length);
+      document.getElementById("tabBreakoutCount").textContent = String(state.breakoutData.length);
+
+      document.querySelectorAll(".main-tab-btn").forEach(btn => {
+        const active = btn.dataset.view === state.view;
+        btn.classList.toggle("main-tab-active", active);
+        btn.classList.toggle("text-slate-600", !active);
+        const badge = btn.querySelector("span:last-child");
+        if (badge) {
+          badge.className = active
+            ? "text-[11px] px-1.5 py-0.5 rounded-md bg-white/20 tabular-nums"
+            : "text-[11px] px-1.5 py-0.5 rounded-md bg-slate-100 text-slate-700 tabular-nums";
+        }
+      });
+
+      const desc = document.getElementById("viewDescText");
+      const heading = document.getElementById("tableHeading");
+      if (state.view === "aligned") {
+        desc.textContent = "정배열(MA50 > MA150 > MA200) · 종가 ≥ MA50 필터 · 50일선 차이 내림차순";
+        heading.textContent = "50·150·200 정배열 종목 목록";
+      } else {
+        desc.textContent = "50일선 ≤ 150일선 중 차이 10% 이내 돌파 임박 후보 · 50-150 차이 오름차순";
+        heading.textContent = "50일선 → 150일선 돌파 임박 종목 (10% 이내)";
+      }
+    }
+
+    function renderKPIs(rows) {
+      const kospiCnt = rows.filter(r => r.market === "KOSPI").length;
+      const kosdaqCnt = rows.filter(r => r.market === "KOSDAQ").length;
+      const otherCnt = rows.length - kospiCnt - kosdaqCnt;
+      document.getElementById("kpiCount").textContent = `${rows.length}종목`;
+      document.getElementById("kpiMarketSplit").textContent =
+        `KOSPI ${kospiCnt} · KOSDAQ ${kosdaqCnt}` + (otherCnt > 0 ? ` · 기타 ${otherCnt}` : "");
+      document.getElementById("tableCountBadge").textContent = `${rows.length}건`;
+      document.getElementById("favCountBadge").textContent = String(state.favorites.size);
+
+      const validRs = rows.map(r => r.rsRating).filter(v => v !== null);
+      if (validRs.length) {
+        const avgRs = validRs.reduce((s, v) => s + v, 0) / validRs.length;
+        const rs80 = validRs.filter(v => v >= 80).length;
+        document.getElementById("kpiAvgRs").textContent = `RS ${avgRs.toFixed(1)}`;
+        document.getElementById("kpiRsHighCount").textContent = `RS 80 이상 ${rs80}종목`;
+      } else {
+        document.getElementById("kpiAvgRs").textContent = "-";
+        document.getElementById("kpiRsHighCount").textContent = "RS 80 이상 0종목";
+      }
+
+      const retEl = document.getElementById("kpiAvgReturn");
+      if (rows.length) {
+        const avgRet = rows.reduce((s, r) => s + r.ytdReturn, 0) / rows.length;
+        const maxRet = Math.max(...rows.map(r => r.ytdReturn));
+        const minRet = Math.min(...rows.map(r => r.ytdReturn));
+        retEl.textContent = formatPct(avgRet);
+        retEl.className = `text-2xl font-bold tabular-nums ${getChangeColor(avgRet)}`;
+        document.getElementById("kpiReturnRange").textContent = `최고 ${formatPct(maxRet)} · 최저 ${formatPct(minRet)}`;
+      } else {
+        retEl.textContent = "-";
+        retEl.className = "text-2xl font-bold tabular-nums text-slate-400";
+        document.getElementById("kpiReturnRange").textContent = "최고 - · 최저 -";
+      }
+
+      const totalCap = rows.reduce((s, r) => s + r.marketCap, 0);
+      document.getElementById("kpiTotalCap").textContent = rows.length ? formatMarketCap(totalCap) : "-";
+      const mTtm = median(rows.map(r => r.opmTtm));
+      const mFy = median(rows.map(r => r.opmFy));
+      document.getElementById("kpiAvgOpm").textContent =
+        mFy !== null && mTtm !== null ? `중앙값 OPM: FY ${mFy.toFixed(1)}% → TTM ${mTtm.toFixed(1)}%` : "OPM 데이터 없음";
+    }
+
+    function renderTable(rows) {
+      const tbody = document.getElementById("stockTableBody");
+      const empty = document.getElementById("emptyState");
+      const loadMoreWrap = document.getElementById("loadMoreWrap");
+
+      document.querySelectorAll("th.sortable").forEach(th => {
+        const ind = th.querySelector(".sort-ind");
+        if (th.dataset.sort === state.sortKey) {
+          ind.textContent = state.sortDir === "asc" ? " ▲" : " ▼";
+          th.classList.add("text-slate-900");
+        } else {
+          ind.textContent = "";
+          th.classList.remove("text-slate-900");
+        }
+      });
+
+      if (!rows.length) {
+        tbody.innerHTML = "";
+        empty.classList.remove("hidden");
+        loadMoreWrap.classList.add("hidden");
+        return;
+      }
+      empty.classList.add("hidden");
+
+      const slice = rows.slice(0, state.visibleLimit);
+      if (rows.length > slice.length) {
+        loadMoreWrap.classList.remove("hidden");
+        document.getElementById("loadMoreBtn").textContent = `더 보기 (+150건 · 남은 ${rows.length - slice.length}건)`;
+      } else {
+        loadMoreWrap.classList.add("hidden");
+      }
+
+      tbody.innerHTML = slice.map(r => {
+        const isFav = state.favorites.has(r.code);
+        const marketCls = r.market === "KOSPI"
+          ? "bg-blue-50 text-blue-700 border-blue-200"
+          : (r.market === "KOSDAQ"
+            ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+            : "bg-slate-100 text-slate-600 border-slate-200");
+
+        const gap150Str = r.ma50To150Gap !== null
+          ? (state.view === "breakout"
+            ? `${r.ma50To150Gap.toFixed(2)}%`
+            : `${r.ma50To150Gap > 0 ? "-" : "+"}${Math.abs(r.ma50To150Gap).toFixed(2)}%`)
+          : "-";
+
+        const gap150Cls = state.view === "breakout"
+          ? (r.ma50To150Gap <= 2 ? "text-rose-600 font-bold" : (r.ma50To150Gap <= 5 ? "text-orange-600 font-semibold" : "text-slate-700 font-medium"))
+          : "text-slate-600";
+
+        return `<tr data-code="${escapeHtml(r.code)}" class="row-item hover:bg-slate-50/90 cursor-pointer transition">
+          <td class="px-3 py-2.5 text-center" onclick="event.stopPropagation()">
+            <button type="button" data-fav="${escapeHtml(r.code)}" class="fav-toggle p-1 rounded hover:bg-amber-50 transition" aria-label="관심종목 토글">
+              <svg class="w-4 h-4 ${isFav ? "text-amber-400 fill-amber-400" : "text-slate-300"}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>
+              </svg>
+            </button>
+          </td>
+          <td class="px-3 py-2.5 whitespace-nowrap">
+            <div class="font-semibold text-slate-900">${escapeHtml(r.name)}</div>
+            <div class="flex items-center gap-1.5 mt-0.5">
+              <span class="text-[10px] font-semibold px-1.5 py-0.2 rounded border ${marketCls}">${escapeHtml(r.market)}</span>
+              <span class="text-[10px] text-slate-400 tabular-nums">${escapeHtml(r.code)}</span>
+            </div>
+          </td>
+          <td class="px-3 py-2.5 text-center whitespace-nowrap">
+            <span class="inline-block min-w-[30px] text-[11px] font-bold px-1.5 py-0.5 rounded-md tabular-nums ${getRsBadgeClass(r.rsRating)}">
+              ${r.rsRating !== null ? r.rsRating : "-"}
+            </span>
+          </td>
+          <td class="px-3 py-2.5 text-slate-600 whitespace-nowrap">${escapeHtml(r.sector)}</td>
+          <td class="px-3 py-2.5 text-right font-medium text-slate-800 tabular-nums whitespace-nowrap">${formatMarketCap(r.marketCap)}</td>
+          <td class="px-3 py-2.5 text-right text-slate-700 tabular-nums whitespace-nowrap">${r.prevClose.toLocaleString("ko-KR")}</td>
+          <td class="px-3 py-2.5 text-right font-bold tabular-nums whitespace-nowrap ${getChangeColor(r.prevMa50Diff)}">${formatPct(r.prevMa50Diff, true, 2)}</td>
+          <td class="px-3 py-2.5 text-right tabular-nums whitespace-nowrap ${gap150Cls}">${gap150Str}</td>
+          <td class="px-3 py-2.5 text-right font-bold tabular-nums whitespace-nowrap ${getChangeColor(r.ytdReturn)}">${formatPct(r.ytdReturn)}</td>
+          <td class="px-3 py-2.5 text-right text-slate-600 tabular-nums whitespace-nowrap">${formatPct(r.opmFy, false)}</td>
+          <td class="px-3 py-2.5 text-right font-semibold text-slate-900 tabular-nums whitespace-nowrap">${formatPct(r.opmTtm, false)}</td>
+          <td class="px-3 py-2.5 text-right font-semibold text-slate-900 tabular-nums whitespace-nowrap">${formatPct(r.opm2027, false)}</td>
+        </tr>`;
+      }).join("");
+    }
+
+    function renderCharts(rows) {
+      const useCons = hasAnyConsensus(rows);
+      const opmKey = useCons ? "opm2027" : "opmTtm";
+      document.getElementById("scatterTitle").textContent = useCons
+        ? "상대강도 RS vs 2027E 영업이익률"
+        : "상대강도 RS vs TTM 영업이익률";
+
+      const validBubble = rows.filter(r =>
+        r.rsRating !== null &&
+        r[opmKey] !== null && Number.isFinite(r[opmKey]) &&
+        r[opmKey] >= -40 && r[opmKey] <= 80
+      ).slice(0, 250);
+      const maxCap = Math.max(1, ...validBubble.map(r => r.marketCap));
+
+      const toPoint = r => ({
+        x: r.rsRating,
+        y: r[opmKey],
+        r: Math.max(4, Math.min(18, Math.sqrt(r.marketCap / maxCap) * 18)),
+        stock: r
+      });
+
+      const kospiPts = validBubble.filter(r => r.market === "KOSPI").map(toPoint);
+      const kosdaqPts = validBubble.filter(r => r.market !== "KOSPI").map(toPoint);
+
+      if (scatterChart) scatterChart.destroy();
+      scatterChart = new Chart(document.getElementById("scatterChart"), {
+        type: "bubble",
+        data: {
+          datasets: [
+            { label: "KOSPI", data: kospiPts, backgroundColor: "rgba(37, 99, 235, 0.55)", borderColor: "rgba(29, 78, 216, 0.9)", borderWidth: 1.2 },
+            { label: "KOSDAQ/기타", data: kosdaqPts, backgroundColor: "rgba(5, 150, 105, 0.55)", borderColor: "rgba(4, 120, 87, 0.9)", borderWidth: 1.2 }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          onClick: (_, elements) => {
+            if (elements.length) {
+              const el = elements[0];
+              const pt = scatterChart.data.datasets[el.datasetIndex].data[el.index];
+              if (pt && pt.stock) openDetailModal(pt.stock.code);
+            }
+          },
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              callbacks: {
+                label: ctx => {
+                  const s = ctx.raw.stock;
+                  return `${s.name} (RS ${s.rsRating}): OPM ${formatPct(s[opmKey], false)}, 시총 ${formatMarketCap(s.marketCap)}`;
+                }
+              }
+            }
+          },
+          scales: {
+            x: {
+              min: 0, max: 100,
+              title: { display: true, text: "상대강도 RS (1~99)", color: "#64748b", font: { size: 11 } },
+              grid: { color: "#f1f5f9" },
+              ticks: { color: "#64748b", font: { size: 10 } }
+            },
+            y: {
+              title: { display: true, text: useCons ? "2027E 영업이익률 (%)" : "TTM 영업이익률 (%)", color: "#64748b", font: { size: 11 } },
+              grid: { color: "#f1f5f9" },
+              ticks: { color: "#64748b", font: { size: 10 }, callback: v => v + "%" }
+            }
+          }
+        }
+      });
+
+      const metric = state.barMetric;
+      const top8 = [...rows]
+        .filter(r => r.opmPrimary !== null && r.opmPrimary >= -60 && r.opmPrimary <= 100)
+        .sort((a, b) => (b[metric] ?? -9999) - (a[metric] ?? -9999))
+        .slice(0, 8);
+
+      const barDatasets = useCons
+        ? [
+            { label: "2026E", data: top8.map(r => r.opm2026), backgroundColor: "#94a3b8", borderRadius: 4 },
+            { label: "2027E", data: top8.map(r => r.opm2027), backgroundColor: "#334155", borderRadius: 4 },
+            { label: "2028E", data: top8.map(r => r.opm2028), backgroundColor: "#e11d48", borderRadius: 4 }
+          ]
+        : [
+            { label: "직전연간(FY)", data: top8.map(r => r.opmFy), backgroundColor: "#94a3b8", borderRadius: 4 },
+            { label: "최근12개월(TTM)", data: top8.map(r => r.opmTtm), backgroundColor: "#e11d48", borderRadius: 4 }
+          ];
+
+      if (barChart) barChart.destroy();
+      barChart = new Chart(document.getElementById("barChart"), {
+        type: "bar",
+        data: {
+          labels: top8.map(r => r.name.length > 7 ? r.name.slice(0, 7) + "…" : r.name),
+          datasets: barDatasets
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { position: "bottom", labels: { boxWidth: 10, font: { size: 11 } } },
+            tooltip: {
+              callbacks: {
+                label: ctx => `${ctx.dataset.label}: ${ctx.raw !== null && ctx.raw !== undefined ? ctx.raw.toFixed(1) + "%" : "-"}`
+              }
+            }
+          },
+          scales: {
+            x: { grid: { display: false }, ticks: { color: "#475569", font: { size: 10 } } },
+            y: { grid: { color: "#f1f5f9" }, ticks: { color: "#64748b", font: { size: 10 }, callback: v => v + "%" } }
+          }
+        }
+      });
+    }
+
+    function renderAll() {
+      updateTabUI();
+      const rows = getFilteredData();
+      renderKPIs(rows);
+      renderTable(rows);
+      renderCharts(rows);
+    }
+
+    function openDetailModal(code) {
+      const item = getActiveSourceData().find(r => r.code === code)
+        || state.alignedData.find(r => r.code === code)
+        || state.breakoutData.find(r => r.code === code);
+      if (!item) return;
+      state.selectedCode = code;
+
+      const mBadge = document.getElementById("detailMarketBadge");
+      mBadge.textContent = item.market;
+      mBadge.className = `text-[11px] font-semibold px-2 py-0.5 rounded-md border ${
+        item.market === "KOSPI" ? "bg-blue-50 text-blue-700 border-blue-200" : "bg-emerald-50 text-emerald-700 border-emerald-200"
+      }`;
+
+      const rsBadge = document.getElementById("detailRsBadge");
+      rsBadge.textContent = `RS ${item.rsRating ?? "-"}`;
+      rsBadge.className = `text-[11px] font-bold px-2 py-0.5 rounded-md tabular-nums ${getRsBadgeClass(item.rsRating)}`;
+
+      document.getElementById("detailSector").textContent = item.sector;
+      document.getElementById("detailTitle").textContent = `${item.name} (${item.code})`;
+      document.getElementById("detailSubtitle").textContent =
+        `종가 ${item.prevClose.toLocaleString("ko-KR")}원 · MA50 ${item.ma50.toLocaleString("ko-KR")} · MA150 ${item.ma150.toLocaleString("ko-KR")} · MA200 ${item.ma200.toLocaleString("ko-KR")}`;
+
+      document.getElementById("detailCap").textContent = formatMarketCap(item.marketCap);
+      const retEl = document.getElementById("detailReturn");
+      retEl.textContent = `${formatPct(item.ytdReturn)} / ${formatPct(item.perf3m)}`;
+      retEl.className = `text-sm font-bold mt-0.5 tabular-nums ${getChangeColor(item.ytdReturn)}`;
+
+      document.getElementById("detailSpread").textContent = formatPct(item.prevMa50Diff, true, 2);
+      document.getElementById("detailGap150").textContent =
+        item.ma50To150Gap !== null ? `${item.ma50To150Gap.toFixed(2)}%` : "-";
+
+      updateDetailFavButton();
+
+      if (detailMaChart) detailMaChart.destroy();
+      detailMaChart = new Chart(document.getElementById("detailMaChart"), {
+        type: "bar",
+        data: {
+          labels: ["종가", "MA50", "MA150", "MA200"],
+          datasets: [{
+            data: [item.prevClose, item.ma50, item.ma150, item.ma200],
+            backgroundColor: ["#0f172a", "#e11d48", "#f97316", "#2563eb"],
+            borderRadius: 6
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { display: false } },
+          scales: {
+            x: { grid: { display: false }, ticks: { font: { size: 11 } } },
+            y: { grid: { color: "#f1f5f9" }, ticks: { font: { size: 10 }, callback: v => Number(v).toLocaleString("ko-KR") } }
+          }
+        }
+      });
+
+      const opmLabels = [];
+      const opmVals = [];
+      if (item.opmFy !== null) { opmLabels.push("FY"); opmVals.push(item.opmFy); }
+      if (item.opmTtm !== null) { opmLabels.push("TTM"); opmVals.push(item.opmTtm); }
+      if (item.opm2026 !== null) { opmLabels.push("26E"); opmVals.push(item.opm2026); }
+      if (item.opm2027 !== null) { opmLabels.push("27E"); opmVals.push(item.opm2027); }
+      if (item.opm2028 !== null) { opmLabels.push("28E"); opmVals.push(item.opm2028); }
+
+      if (detailOpmChart) detailOpmChart.destroy();
+      detailOpmChart = new Chart(document.getElementById("detailOpmChart"), {
+        type: "line",
+        data: {
+          labels: opmLabels.length ? opmLabels : ["데이터 없음"],
+          datasets: [{
+            label: "영업이익률(%)",
+            data: opmVals.length ? opmVals : [0],
+            borderColor: "#e11d48",
+            backgroundColor: "rgba(225, 29, 72, 0.1)",
+            fill: true,
+            tension: 0.25,
+            pointRadius: 5,
+            pointBackgroundColor: "#e11d48"
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { display: false } },
+          scales: {
+            x: { grid: { display: false }, ticks: { font: { size: 11 } } },
+            y: { grid: { color: "#f1f5f9" }, ticks: { font: { size: 10 }, callback: v => v + "%" } }
+          }
+        }
+      });
+
+      document.getElementById("detailModal").classList.remove("hidden");
+    }
+
+    function updateDetailFavButton() {
+      const isFav = state.favorites.has(state.selectedCode);
+      document.getElementById("detailFavLabel").textContent = isFav ? "관심 종목 해제" : "관심 종목 추가";
+    }
+
+    function showToast(msg) {
+      const toast = document.getElementById("toast");
+      document.getElementById("toastMsg").textContent = msg;
+      toast.classList.remove("hidden");
+      clearTimeout(showToast._timer);
+      showToast._timer = setTimeout(() => toast.classList.add("hidden"), 2600);
+    }
+
+    function parseCsv(text) {
+      const lines = text.replace(/^\uFEFF/, "").split(/\r?\n/).filter(l => l.trim());
+      if (lines.length < 2) return [];
+      const splitLine = line => {
+        const res = [];
+        let cur = "", inQ = false;
+        for (let i = 0; i < line.length; i++) {
+          const ch = line[i];
+          if (ch === '"') { inQ = !inQ; continue; }
+          if (ch === "," && !inQ) { res.push(cur.trim()); cur = ""; }
+          else cur += ch;
+        }
+        res.push(cur.trim());
+        return res;
+      };
+      const headers = splitLine(lines[0]).map(h => h.trim());
+      return lines.slice(1).map(line => {
+        const cols = splitLine(line);
+        const obj = {};
+        headers.forEach((k, i) => { obj[k] = cols[i] ?? ""; });
+        return obj;
+      }).filter(o => o.name || o.code);
+    }
+
+    function handleUploadedFile(file) {
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = e => {
+        try {
+          const text = String(e.target.result || "");
+          if (file.name.toLowerCase().endsWith(".json")) {
+            const json = JSON.parse(text);
+            if (Array.isArray(json.data)) state.alignedData = json.data.map(r => enrichRow(r, "aligned"));
+            if (Array.isArray(json.breakout)) state.breakoutData = json.breakout.map(r => enrichRow(r, "breakout"));
+            else if (Array.isArray(json)) state.alignedData = json.map(r => enrichRow(r, "aligned"));
+          } else {
+            const parsed = parseCsv(text);
+            if (state.view === "aligned") state.alignedData = parsed.map(r => enrichRow(r, "aligned"));
+            else state.breakoutData = parsed.map(r => enrichRow(r, "breakout"));
+          }
+          populateSectorFilter();
+          state.visibleLimit = 150;
+          renderAll();
+          document.getElementById("importModal").classList.add("hidden");
+          showToast("업로드 데이터를 대시보드에 반영했습니다.");
+        } catch (err) {
+          showToast("파일 파싱 중 오류가 발생했습니다.");
+        }
+      };
+      reader.readAsText(file, "utf-8");
+    }
+
+    function downloadCsv(rows, filename) {
+      const headers = ["group", "market", "code", "name", "sector", "rsRating", "prevClose", "ma50", "ma150", "ma200", "prevMa50Diff", "ma50To150Gap", "marketCap", "ytdReturn", "opmFy", "opmTtm", "opm2026", "opm2027", "opm2028"];
+      const body = rows.map(r => headers.map(h => {
+        const v = r[h] === null || r[h] === undefined ? "" : r[h];
+        const s = String(v);
+        return s.includes(",") ? `"${s}"` : s;
+      }).join(","));
+      const csv = "\uFEFF" + [headers.join(","), ...body].join("\n");
+      const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    }
+
+    function switchView(nextView) {
+      state.view = nextView;
+      state.visibleLimit = 150;
+      if (nextView === "aligned") {
+        state.sortKey = "prevMa50Diff";
+        state.sortDir = "desc";
+      } else {
+        state.sortKey = "ma50To150Gap";
+        state.sortDir = "asc";
+      }
+      populateSectorFilter();
+      renderAll();
+    }
+
+    function bindEvents() {
+      document.querySelectorAll(".main-tab-btn").forEach(btn => {
+        btn.addEventListener("click", () => switchView(btn.dataset.view));
+      });
+
+      document.querySelectorAll(".market-btn").forEach(btn => {
+        btn.addEventListener("click", () => {
+          document.querySelectorAll(".market-btn").forEach(b => {
+            b.classList.remove("pill-active");
+            b.classList.add("text-slate-600");
+          });
+          btn.classList.add("pill-active");
+          btn.classList.remove("text-slate-600");
+          state.market = btn.dataset.market;
+          state.visibleLimit = 150;
+          renderAll();
+        });
+      });
+
+      document.getElementById("searchInput").addEventListener("input", e => { state.search = e.target.value; state.visibleLimit = 150; renderAll(); });
+      document.getElementById("rsFilter").addEventListener("change", e => { state.minRs = Number(e.target.value) || 0; state.visibleLimit = 150; renderAll(); });
+      document.getElementById("sectorFilter").addEventListener("change", e => { state.sector = e.target.value; state.visibleLimit = 150; renderAll(); });
+      document.getElementById("nearMa50Filter").addEventListener("change", e => { state.nearRange = Number(e.target.value) || 0; state.visibleLimit = 150; renderAll(); });
+      document.getElementById("capFilter").addEventListener("change", e => { state.minCap = Number(e.target.value) || 0; state.visibleLimit = 150; renderAll(); });
+      document.getElementById("aboveMa50Toggle").addEventListener("change", e => { state.aboveMa50 = e.target.checked; state.visibleLimit = 150; renderAll(); });
+      document.getElementById("excludeSpacToggle").addEventListener("change", e => { state.excludeSpac = e.target.checked; state.visibleLimit = 150; renderAll(); });
+      document.getElementById("opmGrowthToggle").addEventListener("change", e => { state.opmGrowth = e.target.checked; state.visibleLimit = 150; renderAll(); });
+      document.getElementById("barMetricSelect").addEventListener("change", e => { state.barMetric = e.target.value; renderCharts(getFilteredData()); });
+
+      document.getElementById("loadMoreBtn").addEventListener("click", () => { state.visibleLimit += 150; renderTable(getFilteredData()); });
+      document.getElementById("showAllRowsBtn").addEventListener("click", () => { state.visibleLimit = 9999; renderTable(getFilteredData()); });
+
+      document.querySelectorAll("th.sortable").forEach(th => {
+        th.addEventListener("click", () => {
+          const key = th.dataset.sort;
+          if (state.sortKey === key) {
+            state.sortDir = state.sortDir === "desc" ? "asc" : "desc";
+          } else {
+            state.sortKey = key;
+            state.sortDir = (key === "name" || key === "sector" || key === "ma50To150Gap") ? "asc" : "desc";
+          }
+          renderAll();
+        });
+      });
+
+      document.getElementById("stockTableBody").addEventListener("click", e => {
+        const favBtn = e.target.closest(".fav-toggle");
+        if (favBtn) {
+          const code = favBtn.dataset.fav;
+          if (state.favorites.has(code)) state.favorites.delete(code);
+          else state.favorites.add(code);
+          saveFavorites();
+          renderAll();
+          return;
+        }
+        const row = e.target.closest(".row-item");
+        if (row) openDetailModal(row.dataset.code);
+      });
+
+      document.getElementById("resetFiltersBtn").addEventListener("click", () => {
+        state.market = "ALL";
+        state.search = "";
+        state.minRs = 0;
+        state.sector = "ALL";
+        state.nearRange = 0;
+        state.minCap = 0;
+        state.aboveMa50 = true;
+        state.excludeSpac = true;
+        state.opmGrowth = false;
+        state.visibleLimit = 150;
+        state.sortKey = state.view === "aligned" ? "prevMa50Diff" : "ma50To150Gap";
+        state.sortDir = state.view === "aligned" ? "desc" : "asc";
+        document.getElementById("searchInput").value = "";
+        document.getElementById("rsFilter").value = "0";
+        document.getElementById("sectorFilter").value = "ALL";
+        document.getElementById("nearMa50Filter").value = "0";
+        document.getElementById("capFilter").value = "0";
+        document.getElementById("aboveMa50Toggle").checked = true;
+        document.getElementById("excludeSpacToggle").checked = true;
+        document.getElementById("opmGrowthToggle").checked = false;
+        document.querySelectorAll(".market-btn").forEach(b => {
+          b.classList.toggle("pill-active", b.dataset.market === "ALL");
+          b.classList.toggle("text-slate-600", b.dataset.market !== "ALL");
+        });
+        renderAll();
+        showToast("필터를 초기화했습니다.");
+      });
+
+      document.getElementById("exportCsvBtn").addEventListener("click", () => {
+        const rows = getFilteredData();
+        if (!rows.length) { showToast("저장할 종목이 없습니다."); return; }
+        downloadCsv(rows, state.view === "aligned" ? "krx_ma_aligned.csv" : "krx_ma50_breakout.csv");
+        showToast(`${rows.length}종목 CSV 다운로드를 시작했습니다.`);
+      });
+
+      const detailModal = document.getElementById("detailModal");
+      const importModal = document.getElementById("importModal");
+      const scriptModal = document.getElementById("scriptModal");
+
+      document.getElementById("closeDetailBtn").addEventListener("click", () => detailModal.classList.add("hidden"));
+      detailModal.addEventListener("click", e => { if (e.target === detailModal) detailModal.classList.add("hidden"); });
+
+      document.getElementById("detailFavBtn").addEventListener("click", () => {
+        if (!state.selectedCode) return;
+        if (state.favorites.has(state.selectedCode)) state.favorites.delete(state.selectedCode);
+        else state.favorites.add(state.selectedCode);
+        saveFavorites();
+        updateDetailFavButton();
+        renderAll();
+      });
+
+      document.getElementById("openImportBtn").addEventListener("click", () => importModal.classList.remove("hidden"));
+      document.getElementById("closeImportBtn").addEventListener("click", () => importModal.classList.add("hidden"));
+      importModal.addEventListener("click", e => { if (e.target === importModal) importModal.classList.add("hidden"); });
+
+      document.getElementById("openScriptBtn").addEventListener("click", () => scriptModal.classList.remove("hidden"));
+      document.getElementById("closeScriptBtn").addEventListener("click", () => scriptModal.classList.add("hidden"));
+      scriptModal.addEventListener("click", e => { if (e.target === scriptModal) scriptModal.classList.add("hidden"); });
+
+      document.getElementById("fileInput").addEventListener("change", e => handleUploadedFile(e.target.files[0]));
+      const dropZone = document.getElementById("dropZone");
+      dropZone.addEventListener("dragover", e => { e.preventDefault(); dropZone.classList.add("border-slate-700", "bg-slate-100"); });
+      dropZone.addEventListener("dragleave", () => dropZone.classList.remove("border-slate-700", "bg-slate-100"));
+      dropZone.addEventListener("drop", e => {
+        e.preventDefault();
+        dropZone.classList.remove("border-slate-700", "bg-slate-100");
+        handleUploadedFile(e.dataTransfer.files[0]);
+      });
+
+      document.getElementById("downloadTemplateBtn").addEventListener("click", () => {
+        downloadCsv(getFilteredData(), state.view === "aligned" ? "krx_ma_aligned.csv" : "krx_ma50_breakout.csv");
+        showToast("현재 탭 CSV를 다운로드했습니다.");
+      });
+
+      document.getElementById("restoreSampleBtn").addEventListener("click", () => {
+        state.alignedData = INITIAL_ALIGNED.map(r => enrichRow(r, "aligned"));
+        state.breakoutData = INITIAL_BREAKOUT.map(r => enrichRow(r, "breakout"));
+        populateSectorFilter();
+        renderAll();
+        importModal.classList.add("hidden");
+        showToast("초기 수집 데이터로 복원했습니다.");
+      });
+
+      document.getElementById("copyScriptBtn").addEventListener("click", () => {
+        const text = document.getElementById("pythonScriptCode").innerText;
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text).then(() => showToast("명령어를 복사했습니다.")).catch(() => fallbackCopy(text));
+        } else {
+          fallbackCopy(text);
+        }
+      });
+
+      document.addEventListener("keydown", e => {
+        if (e.key === "Escape") {
+          detailModal.classList.add("hidden");
+          importModal.classList.add("hidden");
+          scriptModal.classList.add("hidden");
+        }
+      });
+    }
+
+    function fallbackCopy(text) {
+      const ta = document.createElement("textarea");
+      ta.value = text;
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand("copy");
+        showToast("명령어를 복사했습니다.");
+      } catch (e) {
+        showToast("복사에 실패했습니다.");
+      }
+      document.body.removeChild(ta);
+    }
+
+    loadFavorites();
+    state.alignedData = INITIAL_ALIGNED.map(r => enrichRow(r, "aligned"));
+    state.breakoutData = INITIAL_BREAKOUT.map(r => enrichRow(r, "breakout"));
+    populateSectorFilter();
+    bindEvents();
+    renderAll();
+    if (window.lucide) lucide.createIcons();
+  </script>
+</body>
+</html>
